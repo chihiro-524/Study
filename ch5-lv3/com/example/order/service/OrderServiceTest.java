@@ -29,7 +29,7 @@ class OrderServiceTest {
         );
         Order expected = new Order("ORD-001", "C001", "田中 一郎", items,
                 "受付済", "2026-05-20", "東京都新宿区", "");
-        when(repository.findById("ORD-001")).thenReturn(order);
+        when(repository.findById("ORD-001")).thenReturn(expected);
 
         Order result = service.findById("ORD-001");
 
