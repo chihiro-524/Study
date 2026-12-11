@@ -1,0 +1,23 @@
+Ch.6 SQL課題1（Level 1）
+
+設問
+①EXPLAIN の type 列が ALL になっています。これは何を意味しますか？またパフォーマンスにどのような影響がありますか？
+↓
+意味：フルテーブルスキャン
+影響：検索時に1,200,000件のデータ全てを読み込むため、負荷が高い
+
+②possible_keys が NULL になっている理由を説明してください。
+↓
+検索条件に対して、利用できるインデックスが存在しないため
+
+③このSQLを改善するための ALTER 文または CREATE INDEX 文を記述してください。
+↓
+CREATE INDEX idx_email ON members(email);
+
+④インデックス追加後、EXPLAIN の各列（type・possible_keys・key・rows・Extra）がどのように変わるかを予測してください。
+↓
+type：ALL→const
+possible_keys：NULL→idx_email
+key：NULL→idx_email
+rows：1200000→1
+Extra：Using where→なし
