@@ -1,0 +1,30 @@
+Ch.6 SQL課題3（Level 3）
+
+設問
+①EXPLAIN の3行それぞれで何が起きているかを説明してください。
+↓
+o/orders:8,000,000件の注文データを全スキャンして絞り込みの判定、その結果一時テーブル作成とデータのソートを実行している
+m/members:結合時にインデックスを活用できていない状態で、500,000件の会員データをスキャンして結合バッファで処理している
+oi/order_items:24,000,000件の注文明細をフルスキャンして結合バッファで突き合わせている
+
+②orders テーブルで Using temporary; Using filesort が発生している理由を説明してください。
+↓
+複合テーブルをソートの対象にしている、かつBETWEENで範囲検索をしているため
+
+③このクエリを改善するために追加すべきインデックスを3つ提案し、それぞれの理由を説明してください。
+↓
+idx_order_date_status（ordersテーブルに）：8,000,000件のフルテーブルスキャンではなく、範囲検索で対象データを絞り込めるため
+idx_member_id（ordersテーブルに）：結合元にインデックスを張ることで、会員データとの関連付けなどもでき、様々な検索ケースに対応しやすくするため
+idx_order_id（order_itemsテーブルに）：24,000,000件を毎回フルスキャンするのではなく、該当の注文IDに紐づく注文明細だけを素早く取得できるようにするため
+
+④改善するためのDDL（CREATE INDEX 文）をすべて記述してください。
+↓
+CREATE INDEX idx_order_date_status ON orders(order_date, status);
+CREATE INDEX idx_order_id ON order_items(order_id);
+CREATE INDEX idx_member_id ON orders(member_id);
+
+⑤インデックス追加後の EXPLAIN で各テーブルの type がどの値に改善するかを予測してください。
+↓
+o/orders:ALL → range
+m/members:ALL → eq_ref
+oi/order_items:ALL → ref
