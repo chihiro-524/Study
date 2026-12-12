@@ -1,0 +1,20 @@
+Ch.6 SQL課題2（Level 2）
+
+設問
+①現在の EXPLAIN で rows が 50,000 になっている理由を説明してください。
+↓
+idx_customer_id はcustomer_id を対象としているため、特定のcustomer_id あたりの平均が表示されている
+
+②Using where が表示される原因は何ですか？ idx_customer_id だけではなぜ不十分なのかを説明してください。
+↓
+原因：status = '処理中'の条件による絞り込みをを行う必要があるため
+不十分理由：idx_customer_id だけでは絞り込めず、都度50,000件を読み込むため負荷が高いため
+
+③今回のクエリをさらに改善するための複合インデックスを設計し、ALTER 文または CREATE INDEX 文を記述してください。
+↓
+CREATE INDEX idx_cust_status ON orders(customer_id, status);
+
+④複合インデックスのカラム順序（customer_id → status の順）が重要な理由を説明してください。逆順（status → customer_id）にした場合との違いも含めて答えてください。
+↓
+理由：左側の列から順に利用されるため、変わらない条件であるcustomer_id を先頭にすることで効率よく絞り込む込むことができる
+逆順：受付済・処理中・発送済・キャンセルでの絞り込みだと幅が広いため
