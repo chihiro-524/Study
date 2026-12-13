@@ -1,0 +1,27 @@
+Ch.6 SQL課題4（Level 4）
+
+設問
+①SQL-A の EXPLAIN で c（categories）の type が ALL、p（products）の type も ALL になっている理由をそれぞれ説明してください。
+↓
+c（categories）:'家電'で絞り込もうとしているが、categories テーブルにはidしかなく、name 列にインデックスが存在しないため
+p（products）:p.category_id やp.price、p.is_active に対応するインデックスが products テーブルにないため
+
+②SQL-B の EXPLAIN で stocks の type が ALL になっている理由を説明してください。idx_warehouse が possible_keys にあるのに使われない理由も含めて説明してください。
+↓
+ALL になる理由:「別々のカラム同士を比較する条件」が中心となっており、インデックスで直接絞り込みにくいため
+idx_warehouse が使われない理由:idx_warehouse は warehouse_id 単体のインデックスだが、warehouse_id の絞り込み条件がなく、オプティマイザがフルスキャンを選んでいるため
+
+③SQL-A を改善するために追加すべきインデックスを提案し、DDLを記述してください。
+↓
+CREATE INDEX idx_categories_name ON categories(name);
+CREATE INDEX idx_products_cat_active_price ON products(category_id, is_active, price);
+
+④SQL-B を改善するために追加すべきインデックスを提案し、DDLを記述してください。
+↓
+CREATE INDEX idx_stocks_product_id ON stocks(product_id);
+CREATE INDEX idx_products_id_active ON products(id, is_active);
+
+⑤SQL-A と SQL-B の改善策における共通点と相違点を説明してください。
+↓
+共通点:負荷を減らすために、結合キーや検索条件・並び替え条件を意識したインデックス設計が重要になる点
+相違点:SQL-A はインデックス設計の効果が出やすいが、SQL-B はインデックス追加だけではなく、クエリ条件や処理方法の見直しもあわせて検討する必要がある点
