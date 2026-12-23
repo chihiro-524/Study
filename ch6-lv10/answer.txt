@@ -1,0 +1,64 @@
+Ch.6 SQL課題5（Level 5）
+
+設問
+①問題1（N+1問題）の原因を説明し、SQLを1本に書き換えて解決してください。
+↓
+原因:当月の注文を取得したあと、注文ごとに members テーブルへ 約800,000回SELECTを発行しており、クエリ実行回数と通信オーバーヘッドが極端に増大しているため
+書き換え:
+SELECT
+    o.id,
+    o.member_id,
+    o.order_date,
+    o.total_amount,
+    m.name,
+    m.rank,
+    m.region
+FROM orders o
+INNER JOIN members m
+    ON o.member_id = m.id
+WHERE o.order_date BETWEEN '2026-05-01' AND '2026-05-31'
+  AND o.status = '発送済';
+
+②問題2の EXPLAIN の各行で何が起きているかを説明してください。
+↓
+・o（orders）：インデックスが使えず約3,000万件をスキャンし、一時テーブル作成とソートが発生
+・m（members）：約200万件をフルスキャンし、結合バッファで突き合わせている
+・oi（order_items）：約9,000万件をフルスキャンし、結合バッファで結合
+・p（products）：約15万件をフルスキャンし、結合バッファで結合
+・c（categories）：約200件をフルスキャンし、結合バッファで結合
+
+③問題2のSQLの問題点を4つ以上列挙してください。
+↓
+1. ordersの絞り込みに使えるインデックスがなく、フルテーブルスキャンになっている点
+2. order_itemsの結合キーにインデックスがなく、巨大テーブルがフルスキャンされている点
+3. members・products・categoriesでもインデックスが効かず、全行で Using join buffer が発生している点
+4. GROUP BY m.rank, m.region, c.name と ORDER BY total_sales DESC により Using temporary; Using filesort が発生し、メモリ／ディスク負荷が高い点
+5. COUNT(DISTINCT o.id) や COUNT(DISTINCT o.member_id) を多段結合後に行っており、重複排除と集計コストが大きい点
+
+④問題点それぞれに対して改善策（インデックス追加・SQL書き換え等）を提案し、優先順位をつけて説明してください。
+↓
+・優先度1：orders の複合インデックス追加と order_itemsの追加。最も件数が多い2テーブルのスキャン量を一気に減らすことができるため最優先。
+・優先度2：products など結合キーのインデックス整備、および必要列のみを取得するクエリ見直し
+・優先度3：集計単位の整理の負荷軽減
+・優先度4：ソート・一時領域のチューニング
+
+⑤改善するためのDDL（CREATE INDEX 文）をすべて記述してください。
+↓
+CREATE INDEX idx_orders_date_status_member ON orders(order_date, status, member_id, id);
+CREATE INDEX idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX idx_order_items_product_id ON order_items(product_id);
+CREATE INDEX idx_products_category_id ON products(category_id);
+
+⑥インデックス追加後、EXPLAIN の各テーブルの type 列がどのように変わるかを予測してください。
+↓
+・o：ALL → range（または index）
+・m：ALL → eq_ref
+・oi：ALL → ref
+・p：ALL → eq_ref
+・c：ALL → eq_ref
+
+⑦インデックス以外のアプローチ（サマリーテーブル・パーティショニング・キャッシュ等）で改善できる点があれば説明してください。
+↓
+・サマリーテーブル：日次または月次で売上集計結果を事前作成し、レポートバッチはそこから読み込む
+・パーティショニング：orders や order_items を パーティション分割し、対象月以外のスキャンを除外する
+・キャッシュ：参照頻度の高いマスタや確定済み月次レポートをキャッシュし、夜間バッチを分割実行してロック競合やI/O集中を防ぐ
